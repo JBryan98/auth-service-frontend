@@ -1,26 +1,21 @@
-import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { catchError, throwError } from 'rxjs';
-import { ApiError } from '../error/ErrorResponse';
+import { HttpErrorResponse, HttpInterceptorFn, HttpStatusCode } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { NotificationService } from '../../shared/services/notification';
 import { Router } from '@angular/router';
+import { catchError, throwError } from 'rxjs';
+import { NotificationService } from '../../shared/services/notification';
+import { ApiError } from '../error/ErrorResponse';
 
+/**
+ * Este interceptor maneja los errores de las peticiones HTTP al backend.
+ * Se crea una instancia de ApiError con la información del error y se lanza una excepción.
+ */
 export const errorInterceptor: HttpInterceptorFn = (req, next) => {
   const notificationService = inject(NotificationService);
   const router = inject(Router);
   return next(req).pipe(
     catchError((error) => {
-      if (error instanceof HttpErrorResponse) {
-        if (error.status !== 0) {
-          const data = error.error;
-          if (error.status === 403) {
-            notificationService.error(
-              'No cuentas con los permisos necesarios para acceder a este recurso.',
-            );
-            router.navigate(['/403']);
-          }
-          return throwError(() => new ApiError(data));
-        }
+      if (!(error instanceof HttpErrorResponse)) return throwError(() => error);
+      if (error.status === 0) {
         return throwError(
           () =>
             new ApiError({
@@ -30,9 +25,14 @@ export const errorInterceptor: HttpInterceptorFn = (req, next) => {
               code: 'NETWORK_ERROR',
             }),
         );
-      } else {
-        return throwError(() => error);
       }
+      if (error.status === HttpStatusCode.Forbidden) {
+        notificationService.error(
+          'No cuentas con los permisos necesarios para acceder a este recurso.',
+        );
+        router.navigate(['/403']);
+      }
+      return throwError(() => new ApiError(error.error));
     }),
   );
 };

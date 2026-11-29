@@ -1,13 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { computed, inject, Service, signal } from '@angular/core';
-import { Observable, tap, throwError } from 'rxjs';
+import { defer, Observable, tap } from 'rxjs';
 import { environment } from '../../../environments/environment';
-import {
-  LoginRequest,
-  LoginResponse,
-  Profile,
-  TokenResponse
-} from '../interface/auth';
+import { LoginRequest, LoginResponse, Profile, TokenResponse } from '../interface/auth';
 
 const STORAGE_KEY = 'auth-store';
 
@@ -20,7 +15,6 @@ export class AuthService {
 
   getToken = computed<string | null>(() => this.userSession()?.token.accessToken || null);
   getUserProfile = computed<Profile | null>(() => this.userSession()?.profile || null);
-  getRefreshToken = computed<string | null>(() => this.userSession()?.token.refreshToken || null);
   getRoles = computed<string[]>(() => this.userSession()?.profile.roles || []);
   isAuthenticated = computed<boolean>(() => !!this.userSession());
 
@@ -33,27 +27,25 @@ export class AuthService {
 
   login(request: LoginRequest) {
     return this.http
-      .post<LoginResponse>(`${this.apiUrl}/login`, request)
+      .post<LoginResponse>(`${this.apiUrl}/login`, request, { withCredentials: true })
       .pipe(tap((response) => this.setSession(response)));
   }
 
   logout() {
-    const currentRefreshToken = this.getRefreshToken();
-    if (!currentRefreshToken) {
-      return throwError(() => new Error('No se encontró un refresh token para cerrar sesión.'));
-    }
-    return this.http
-      .post<TokenResponse>(`${this.apiUrl}/logout`, { refreshToken: currentRefreshToken })
-      .pipe(tap(() => this.removeSession()));
+    return defer(() => {
+      // Remueve la sesión local antes de realizar la llamada al backend para evitar problemas si la llamada falla.
+      this.removeSession();
+
+      // Llamada al endpoint de logout en el backend para invalidar la sesión.
+      return this.http
+        .post<void>(`${this.apiUrl}/logout`, {}, { withCredentials: true })
+        .pipe(tap(() => this.removeSession()));
+    });
   }
 
   refreshToken(): Observable<TokenResponse> {
-    const currentRefreshToken = this.getRefreshToken();
-    if (!currentRefreshToken) {
-      return throwError(() => new Error('No se encontró un refresh token para refrescar el token de acceso.'));
-    }
     return this.http
-      .post<TokenResponse>(`${this.apiUrl}/refresh-token`, { refreshToken: currentRefreshToken })
+      .post<TokenResponse>(`${this.apiUrl}/refresh-token`, {}, { withCredentials: true })
       .pipe(
         tap((response) => this.setSession({ token: response, profile: this.getUserProfile()! })),
       );

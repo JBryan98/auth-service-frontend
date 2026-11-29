@@ -40,9 +40,10 @@ export class UserMenu {
 
   logout() {
     this.authService.logout().subscribe({
-      next: () => {
-        this.router.navigate(['/login'], { replaceUrl: true });
+      error: (error) => {
+        console.error('Error al cerrar sesión:', error);
       },
     });
+    this.router.navigate(['/login'], { replaceUrl: true });
   }
 }
