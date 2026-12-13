@@ -6,7 +6,7 @@
   },
   "newProjectRoot": "projects",
   "projects": {
-    "angular-jwt": {
+    "auth-service-frontend": {
       "projectType": "application",
       "schematics": {},
       "root": "",
@@ -66,10 +66,10 @@
           "builder": "@angular/build:dev-server",
           "configurations": {
             "production": {
-              "buildTarget": "angular-jwt:build:production"
+              "buildTarget": "auth-service-frontend:build:production"
             },
             "development": {
-              "buildTarget": "angular-jwt:build:development"
+              "buildTarget": "auth-service-frontend:build:development"
             }
           },
           "defaultConfiguration": "development"
